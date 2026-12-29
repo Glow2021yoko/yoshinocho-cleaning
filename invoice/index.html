@@ -121,6 +121,7 @@ img{max-width:100%}
 .line .lh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .line .lh b{font-size:13px;color:var(--muted);font-weight:500}
 .line input,.line select{background:var(--paper)}
+.auto-note{font-size:11px;color:var(--accent);letter-spacing:0;margin-left:4px}
 .done{text-align:center;padding-block:28px}
 .done .big{font-size:20px;font-weight:700;margin:0 0 6px}
 .done .num{font-size:18px}
@@ -255,6 +256,8 @@ const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const ADMIN = qs.get("admin") || "";
 const PROPERTIES = ["Grand House（睦町）", "Good Tiny House（中村町）", "その他"];
+// 物件ごとの清掃費（物件を選ぶと自動で入る。スタッフが書き換えることもできる）
+const DEFAULT_FEE = { "Grand House（睦町）": 8000, "Good Tiny House（中村町）": 6000 };
 const yen = n => "¥" + (Number(n)||0).toLocaleString("ja-JP");
 const int = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
@@ -382,7 +385,7 @@ function addLine(data = {}){
     <div class="grid">
       <div><label class="lbl" for="d${n}">勤務日</label><input id="d${n}" type="date" class="f-date"></div>
       <div><label class="lbl" for="p${n}">物件</label><select id="p${n}" class="f-prop">${opts}</select></div>
-      <div><label class="lbl" for="c${n}">清掃費</label><div class="yen"><input id="c${n}" class="f-clean" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div></div>
+      <div><label class="lbl" for="c${n}">清掃費 <span class="auto-note">物件で自動入力・変更できます</span></label><div class="yen"><input id="c${n}" class="f-clean" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div></div>
       <div><label class="lbl" for="k${n}">駐車場代</label><div class="yen"><input id="k${n}" class="f-park" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div></div>
       <div><label class="lbl" for="o${n}">その他の金額</label><div class="yen"><input id="o${n}" class="f-other" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div></div>
       <div><label class="lbl" for="t${n}">その他の内容</label><input id="t${n}" class="f-onote" maxlength="60" placeholder="例：洗剤購入"></div>
@@ -390,6 +393,12 @@ function addLine(data = {}){
   const q = s => el.querySelector(s);
   q(".f-date").value = data.date || today();
   if (data.property) q(".f-prop").value = data.property;
+  // 清掃費は、スタッフが自分で書き換えるまでは物件に合わせて自動で入れ替える
+  const fee = q(".f-clean");
+  const applyFee = () => { if (el.dataset.manual) return; const f = DEFAULT_FEE[q(".f-prop").value]; fee.value = f ? f : ""; updateTotal(); };
+  q(".f-prop").addEventListener("change", applyFee);
+  fee.addEventListener("input", () => { el.dataset.manual = "1"; });
+  applyFee();
   el.querySelector(".rm").onclick = () => { el.remove(); if (!box.children.length) addLine(); renumber(); updateTotal(); };
   el.addEventListener("input", updateTotal);
   box.append(el); renumber(); updateTotal();
